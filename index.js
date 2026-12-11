@@ -1,126 +1,3 @@
-// import express from "express";
-// import multer from "multer";
-// import fs from "fs";
-// const app = express();
-// import pdfParse from "pdf-parse/lib/pdf-parse.js";
-// const upload = multer({ dest: "uploads/" });
-
-// import dotenv from "dotenv";
-// dotenv.config();
-
-// import { GoogleGenAI } from "@google/genai";
-// const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
-// const ai = new GoogleGenAI({ apiKey: GEMINI_API_KEY });
-
-// app.use(express.json());
-
-// async function createEmbedding(text) {
-//   const response = await ai.models.embedContent({
-//     model: "gemini-embedding-001",
-//     contents: text,
-//   });
-//   const embedding = response.embeddings?.[0]?.values;
-//   if (!embedding) {
-//     throw new Error("Gemini did not return an embedding for the provided text");
-//   }
-//   return response.embeddings[0].values;
-// }
-
-// async function cosineSimilarity(vecA, vecB) {
-//   //mid level vector similarity
-//   //   const dotProduct = vecA.reduce((acc, val, i) => acc + val * vecB[i], 0);
-//   //   const magnitudeA = Math.sqrt(vecA.reduce((acc, val) => acc + val * val, 0));
-//   //   const magnitudeB = Math.sqrt(vecB.reduce((acc, val) => acc + val * val, 0));
-//   //   return dotProduct / (magnitudeA * magnitudeB);
-//   // Calculate the dot product of the two vectors
-//   let dotProduct = 0;
-//   for (let i = 0; i < vecA.length; i++) {
-//     dotProduct += vecA[i] * vecB[i];
-//   }
-//   return dotProduct;
-// }
-
-// app.post("/uploads", upload.single("pdf"), async (req, res) => {
-//   try {
-//     if (!req.file) {
-//       return res.status(400).json({ error: "Upload a PDF using the 'pdf' field" });
-//     }
-
-//     const question =
-//       typeof req.body.question === "string" ? req.body.question.trim() : "";
-//     if (!question) {
-//       return res.status(400).json({ error: "Provide a question in the 'question' field" });
-//     }
-
-//     const pdfBuffer = fs.readFileSync(req.file.path); // Read the uploaded PDF file
-//     const pdfData = await pdfParse(pdfBuffer); // Extract text from the PDF file
-//     const text = pdfData.text;
-//     let chunks = text.split("\n\n").filter((chunk) => chunk.trim() !== ""); // Split the text into chunks based on new lines and filter out empty chunks
-
-//     if (chunks.length === 0) {
-//       return res.status(400).json({ error: "The uploaded PDF does not contain any readable text" });
-//     }
-
-//     let chunksEmbeddings = [];
-
-//     for (let chunk of chunks) {
-//       const embedding = await createEmbedding(chunk);
-//       chunksEmbeddings.push({ text: chunk, embedding: embedding });
-//     }
-
-//     const questionEmbedding = await createEmbedding(question);
-//     // console.log("questionEmbedding", questionEmbedding);
-
-//     //check first match value and return in single value
-//     // const matchedChunks = chunks.find((chunk) => chunk.toLowerCase().includes(question.toLowerCase()));
-//     //check all match values and return in array
-//     // const matchedChunks = chunks.filter((chunk) =>
-//     //   chunk.toLowerCase().includes(question.toLowerCase()),
-//     // );
-
-//     let bestChunk = null;
-//     let bestSimilarity = -Infinity;
-
-//     for (let chunk of chunksEmbeddings) {
-//       const similarity = await cosineSimilarity(
-//         chunk.embedding,
-//         questionEmbedding,
-//       );
-//       if (similarity > bestSimilarity) {
-//         bestSimilarity = similarity;
-//         bestChunk = chunk.text;
-//       }
-//     }
-
-//     const response = await ai.models.generateContent({
-//       model: "gemini-3.8-flash",
-//       contents:
-//         `write the answer using this context:${bestChunk}` +
-//         " " +
-//         `and answer the question:${question}`,
-//     });
-
-//     res.status(200).json({
-//       message: "file uploaded successfully",
-//       response: response.text,
-//       questionEmbedding
-//     });
-//   } catch (err) {
-//     console.error("Error processing PDF upload:", err);
-//     res.status(500).json({
-//       error: err instanceof Error ? err.message : "Unexpected error processing the PDF",
-//     });
-//   }
-// });
-
-// app.get("/", (req, res) => {
-//   res.status(200).json({ message: "Welcome to the File Upload API" });
-// });
-
-// app.listen(4000, () => {
-//   console.log("Server is running on port 4000");
-// });
-
 import express from "express";
 import multer from "multer";
 import fs from "fs";
@@ -134,11 +11,13 @@ import cors from "cors";
 dotenv.config();
 
 const app = express();
-app.use(cors({
-  origin: "*",
-  methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization"]
-}));
+app.use(
+  cors({
+    origin: "*",
+    methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+  }),
+);
 
 app.use(express.json());
 
@@ -152,12 +31,11 @@ const groq = new Groq({
   apiKey: process.env.GROQ_API_KEY,
 });
 
-const GROQ_MODEL =
-  process.env.GROQ_MODEL || "openai/gpt-oss-120b";
+const GROQ_MODEL = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
 
 // Persistent storage
-const dataDir = path.resolve("data");
-const uploadDir = path.resolve("uploads");
+const dataDir = "/tmp/data";
+const uploadDir = "/tmp/uploads";
 const dbPath = path.join(dataDir, "knowledge-base.json");
 
 fs.mkdirSync(dataDir, { recursive: true });
@@ -177,7 +55,7 @@ async function saveDatabase() {
   await fs.promises.writeFile(
     dbPath,
     JSON.stringify({ documents, chunks }),
-    "utf-8"
+    "utf-8",
   );
 }
 
@@ -351,9 +229,7 @@ app.get("/api/documents", (req, res) => {
 app.post("/api/chat", async (req, res) => {
   try {
     const question =
-      typeof req.body.question === "string"
-        ? req.body.question.trim()
-        : "";
+      typeof req.body.question === "string" ? req.body.question.trim() : "";
 
     if (!question) {
       return res.status(400).json({
@@ -376,10 +252,7 @@ app.post("/api/chat", async (req, res) => {
         documentId: chunk.documentId,
         documentName: chunk.documentName,
         text: chunk.text,
-        similarity: cosineSimilarity(
-          chunk.embedding,
-          questionEmbedding
-        ),
+        similarity: cosineSimilarity(chunk.embedding, questionEmbedding),
       }))
       .sort((a, b) => b.similarity - a.similarity);
 
@@ -388,13 +261,9 @@ app.post("/api/chat", async (req, res) => {
 
     const MIN_SIMILARITY = 0.35;
 
-    if (
-      !topChunks.length ||
-      topChunks[0].similarity < MIN_SIMILARITY
-    ) {
+    if (!topChunks.length || topChunks[0].similarity < MIN_SIMILARITY) {
       return res.json({
-        answer:
-          "This information is not available in the uploaded PDFs.",
+        answer: "This information is not available in the uploaded PDFs.",
         sources: [],
       });
     }
@@ -403,7 +272,7 @@ app.post("/api/chat", async (req, res) => {
     const context = topChunks
       .map(
         (item, index) =>
-          `Source ${index + 1} (${item.documentName}):\n${item.text}`
+          `Source ${index + 1} (${item.documentName}):\n${item.text}`,
       )
       .join("\n\n");
 
@@ -473,13 +342,9 @@ app.delete("/api/documents/:id", async (req, res) => {
       });
     }
 
-    documents = documents.filter(
-      (doc) => doc.id !== documentId
-    );
+    documents = documents.filter((doc) => doc.id !== documentId);
 
-    chunks = chunks.filter(
-      (chunk) => chunk.documentId !== documentId
-    );
+    chunks = chunks.filter((chunk) => chunk.documentId !== documentId);
 
     await saveDatabase();
 
@@ -507,7 +372,6 @@ app.use((error, req, res, next) => {
   });
 });
 
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-  console.log(`Saved documents: ${documents.length}`);
-});
+console.log(`Saved documents: ${documents.length}`);
+
+export default app;
