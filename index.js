@@ -134,11 +134,13 @@ import cors from "cors";
 dotenv.config();
 
 const app = express();
-app.use(express.json());
 app.use(cors({
-  origin: "https://rag-documentchatapp.vercel.app",
-  methods: ["GET", "POST", "DELETE"],
+  origin: "*",
+  methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"]
 }));
+
+app.use(express.json());
 
 const PORT = process.env.PORT || 4000;
 
